@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Simple Browser</title>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#0f1115" />
+<link rel="apple-touch-icon" href="icon.svg" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="mobile-web-app-capable" content="yes" />
+<style>
+  :root{
+    --bg:#0f1115;
+    --bar:#161922;
+    --bar2:#1d2130;
+    --text:#f1f3f7;
+    --muted:#8b93a7;
+    --accent:#4f8cff;
+    --danger:#ff5d6c;
+    --border:#272c3a;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body,#root{height:100%; margin:0; padding:0; overflow:hidden;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  .app{position:fixed; inset:0; display:flex; flex-direction:column; background:var(--bg);}
+
+  /* ---------- Top chrome ---------- */
+  .chrome{
+    display:flex; flex-direction:column;
+    background:var(--bar);
+    border-bottom:1px solid var(--border);
+    flex-shrink:0;
+    transition:transform .22s ease, opacity .22s ease;
+  }
+  .chrome.hidden{ transform:translateY(-100%); opacity:0; pointer-events:none; position:absolute; top:0; left:0; right:0; }
+
+  .tabsRow{
+    display:flex; align-items:center; gap:6px;
+    padding:8px 8px 0 8px; overflow-x:auto; scrollbar-width:none;
+  }
+  .tabsRow::-webkit-scrollbar{display:none;}
+  .tab{
+    display:flex; align-items:center; gap:6px;
+    background:var(--bar2); border:1px solid var(--border);
+    border-bottom:none;
+    padding:7px 10px; border-radius:10px 10px 0 0;
+    max-width:160px; min-width:90px;
+    font-size:12.5px; color:var(--muted); cursor:pointer;
+    white-space:nowrap;
+  }
+  .tab.active{ background:var(--bg); color:var(--text); }
+  .tabTitle{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+  .tabClose{ opacity:.6; font-size:14px; line-height:1; padding:0 2px; border-radius:4px;}
+  .tabClose:hover{ opacity:1; background:#ffffff14; }
+  .newTabBtn{
+    flex-shrink:0; width:30px; height:30px; border-radius:8px;
+    background:var(--bar2); border:1px solid var(--border); color:var(--muted);
+    font-size:18px; display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+
+  .addressRow{
+    display:flex; align-items:center; gap:6px;
+    padding:8px; background:var(--bg);
+  }
+  .iconBtn{
+    flex-shrink:0; width:34px; height:34px; border-radius:9px;
+    background:var(--bar2); border:1px solid var(--border); color:var(--text);
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px; cursor:pointer; user-select:none;
+  }
+  .iconBtn:disabled{ opacity:.35; }
+  .iconBtn.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .addrForm{ flex:1; display:flex; }
+  .addrInput{
+    flex:1; min-width:0;
+    background:var(--bar2); border:1px solid var(--border); color:var(--text);
+    border-radius:9px; padding:0 12px; height:34px; font-size:14px; outline:none;
+  }
+  .addrInput:focus{ border-color:var(--accent); }
+
+  .settingsRow{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:0 10px 8px 10px; font-size:12px; color:var(--muted);
+  }
+  .toggle{
+    display:flex; align-items:center; gap:6px; cursor:pointer; user-select:none;
+  }
+  .switch{
+    width:30px; height:17px; border-radius:20px; background:var(--border); position:relative; transition:.2s;
+  }
+  .switch.on{ background:var(--accent); }
+  .knob{ position:absolute; top:2px; left:2px; width:13px; height:13px; border-radius:50%; background:#fff; transition:.2s; }
+  .switch.on .knob{ left:15px; }
+  .installBtn{
+    margin-left:auto; background:var(--accent); color:#fff; border:none; border-radius:8px;
+    padding:5px 10px; font-size:12px; cursor:pointer;
+  }
+
+  /* ---------- Content area ---------- */
+  .content{ position:relative; flex:1; min-height:0; background:#fff; }
+  .frameWrap{ position:absolute; inset:0; }
+  iframe{ width:100%; height:100%; border:none; background:#fff; display:block; }
+
+  .home{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:18px; color:var(--muted); background:var(--bg); padding:24px; text-align:center;
+  }
+  .home h1{ color:var(--text); font-size:22px; margin:0; }
+  .home p{ max-width:380px; font-size:13.5px; line-height:1.5; margin:0; }
+  .quickLinks{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; max-width:420px; }
+  .quickLink{
+    background:var(--bar2); border:1px solid var(--border); color:var(--text);
+    padding:8px 14px; border-radius:10px; font-size:13px; cursor:pointer;
+  }
+
+  .blockedMsg{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:12px; background:var(--bg); color:var(--muted); padding:24px; text-align:center; font-size:13.5px;
+  }
+
+  /* floating reveal handle, shown only when chrome is hidden */
+  .revealHandle{
+    position:fixed; top:0; left:50%; transform:translateX(-50%);
+    width:64px; height:22px; border-radius:0 0 14px 14px;
+    background:#00000055; backdrop-filter:blur(6px);
+    display:flex; align-items:center; justify-content:center;
+    z-index:50; cursor:pointer; color:#fff; font-size:12px;
+  }
+  .revealHandle span{ opacity:.85; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js" crossorigin></script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef, useCallback } = React;
+
+const HOME = "home";
+const LS_TABS_VISIBLE = "sb_tabsVisible";
+const LS_TABS = "sb_tabs";
+const LS_ACTIVE = "sb_active";
+
+function uid(){ return Math.random().toString(36).slice(2, 10); }
+
+function normalizeUrl(raw){
+  let v = raw.trim();
+  if(!v) return "";
+  const looksLikeUrl = /^(https?:\/\/)/i.test(v);
+  const looksLikeDomain = /^[a-z0-9.-]+\.[a-z]{2,}([/?#].*)?$/i.test(v) && !v.includes(" ");
+  if(looksLikeUrl) return v;
+  if(looksLikeDomain) return "https://" + v;
+  return "https://www.google.com/search?q=" + encodeURIComponent(v);
+}
+
+function hostOf(url){
+  try{ return new URL(url).hostname.replace(/^www\./,""); }catch(e){ return url; }
+}
+
+function App(){
+  const [tabs, setTabs] = useState(() => {
+    try{
+      const saved = JSON.parse(localStorage.getItem(LS_TABS) || "null");
+      if(saved && saved.length) return saved;
+    }catch(e){}
+    return [{ id: uid(), url: "", input: "", title: "New Tab", loadFailed:false }];
+  });
+  const [activeId, setActiveId] = useState(() => {
+    try{ return localStorage.getItem(LS_ACTIVE) || tabs[0].id; }catch(e){ return tabs[0].id; }
+  });
+  const [tabsVisible, setTabsVisible] = useState(() => {
+    try{ return localStorage.getItem(LS_TABS_VISIBLE) !== "false"; }catch(e){ return true; }
+  });
+  const [chromeHidden, setChromeHidden] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState(null);
+  const iframeRefs = useRef({});
+
+  useEffect(() => { try{ localStorage.setItem(LS_TABS, JSON.stringify(tabs)); }catch(e){} }, [tabs]);
+  useEffect(() => { try{ localStorage.setItem(LS_ACTIVE, activeId); }catch(e){} }, [activeId]);
+  useEffect(() => { try{ localStorage.setItem(LS_TABS_VISIBLE, String(tabsVisible)); }catch(e){} }, [tabsVisible]);
+
+  useEffect(() => {
+    const handler = (e) => { e.preventDefault(); setDeferredPrompt(e); };
+    window.addEventListener("beforeinstallprompt", handler);
+    return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
+
+  useEffect(() => {
+    if("serviceWorker" in navigator){
+      navigator.serviceWorker.register("sw.js").catch(()=>{});
+    }
+  }, []);
+
+  const active = tabs.find(t => t.id === activeId) || tabs[0];
+
+  const updateTab = useCallback((id, patch) => {
+    setTabs(prev => prev.map(t => t.id === id ? {...t, ...patch} : t));
+  }, []);
+
+  const navigate = (id, rawUrl, { autoFullscreen = true } = {}) => {
+    const url = normalizeUrl(rawUrl);
+    if(!url) return;
+    updateTab(id, { url, input: url, title: hostOf(url), loadFailed:false });
+    if(autoFullscreen) setChromeHidden(true);
+  };
+
+  const onSubmitAddress = (e) => {
+    e.preventDefault();
+    navigate(active.id, active.input);
+  };
+
+  const newTab = () => {
+    const t = { id: uid(), url: "", input: "", title: "New Tab", loadFailed:false };
+    setTabs(prev => [...prev, t]);
+    setActiveId(t.id);
+    setChromeHidden(false);
+  };
+
+  const closeTab = (id, e) => {
+    e && e.stopPropagation();
+    setTabs(prev => {
+      const idx = prev.findIndex(t => t.id === id);
+      const next = prev.filter(t => t.id !== id);
+      if(next.length === 0){
+        const t = { id: uid(), url: "", input: "", title: "New Tab", loadFailed:false };
+        if(activeId === id) setActiveId(t.id);
+        return [t];
+      }
+      if(activeId === id){
+        const newActive = next[Math.max(0, idx - 1)];
+        setActiveId(newActive.id);
+      }
+      return next;
+    });
+  };
+
+  const goHome = () => {
+    updateTab(active.id, { url:"", input:"", title:"New Tab", loadFailed:false });
+    setChromeHidden(false);
+  };
+
+  const reload = () => {
+    const frame = iframeRefs.current[active.id];
+    if(frame){
+      try{ frame.src = frame.src; }catch(e){}
+    }
+  };
+
+  const goBack = () => {
+    const frame = iframeRefs.current[active.id];
+    try{ frame && frame.contentWindow && frame.contentWindow.history.back(); }catch(e){}
+  };
+  const goForward = () => {
+    const frame = iframeRefs.current[active.id];
+    try{ frame && frame.contentWindow && frame.contentWindow.history.forward(); }catch(e){}
+  };
+
+  const installApp = async () => {
+    if(!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    setDeferredPrompt(null);
+  };
+
+  const quick = ["wikipedia.org","news.google.com","duckduckgo.com","github.com"];
+
+  return (
+    <div className="app">
+
+      {chromeHidden && (
+        <div className="revealHandle" onClick={() => setChromeHidden(false)} title="Show controls">
+          <span>▾ controls</span>
+        </div>
+      )}
+
+      <div className={"chrome" + (chromeHidden ? " hidden" : "")}>
+        {tabsVisible && (
+          <div className="tabsRow">
+            {tabs.map(t => (
+              <div
+                key={t.id}
+                className={"tab" + (t.id === activeId ? " active" : "")}
+                onClick={() => { setActiveId(t.id); }}
+              >
+                <span className="tabTitle">{t.title || "New Tab"}</span>
+                <span className="tabClose" onClick={(e) => closeTab(t.id, e)}>✕</span>
+              </div>
+            ))}
+            <div className="newTabBtn" onClick={newTab}>+</div>
+          </div>
+        )}
+
+        <div className="addressRow">
+          <div className="iconBtn" onClick={goBack} title="Back">‹</div>
+          <div className="iconBtn" onClick={goForward} title="Forward">›</div>
+          <div className="iconBtn" onClick={reload} title="Reload">⟳</div>
+          <div className="iconBtn" onClick={goHome} title="Home">⌂</div>
+          <form className="addrForm" onSubmit={onSubmitAddress}>
+            <input
+              className="addrInput"
+              placeholder="Paste link / Search..."
+              value={active.input}
+              onChange={(e) => updateTab(active.id, { input: e.target.value })}
+              inputMode="url"
+              autoCapitalize="off"
+              autoCorrect="off"
+            />
+          </form>
+          {!tabsVisible && <div className="newTabBtn" onClick={newTab} title="New tab">+</div>}
+        </div>
+
+        <div className="settingsRow">
+          <div className="toggle" onClick={() => setTabsVisible(v => !v)}>
+            <div className={"switch" + (tabsVisible ? " on" : "")}><div className="knob"></div></div>
+            <span>Tabs visible</span>
+          </div>
+          <div className="toggle" onClick={() => setChromeHidden(true)}>
+            <div className={"switch" + (chromeHidden ? " on" : "")}><div className="knob"></div></div>
+            <span>Full display</span>
+          </div>
+          {deferredPrompt && (
+            <button className="installBtn" onClick={installApp}>Install App</button>
+          )}
+        </div>
+      </div>
+
+      <div className="content">
+        {tabs.map(t => (
+          <div
+            key={t.id}
+            className="frameWrap"
+            style={{ display: t.id === activeId ? "block" : "none" }}
+          >
+            {t.url ? (
+              <iframe
+                ref={(el) => { if(el) iframeRefs.current[t.id] = el; }}
+                src={t.url}
+                onError={() => updateTab(t.id, { loadFailed:true })}
+                sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <div className="home">
+                <h1>Simple Browser</h1>
+                <p>
+                  URL bar me address ya search term likhein aur Enter dabayein.
+                  Kuch site security ki wajah se (X-Frame-Options / CSP) andar load nahi ho paatin —
+                  waise unka link naya tab me khul jayega jahan browser support kare.
+                </p>
+                <div className="quickLinks">
+                  {quick.map(q => (
+                    <div key={q} className="quickLink" onClick={() => navigate(t.id, q)}>{q}</div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
